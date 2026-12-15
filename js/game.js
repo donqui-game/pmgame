@@ -117,7 +117,7 @@
     const thirst = W.isHyeolgwi(G) ? '<div class="stat"><b>' + G.thirst + ' / 100</b><span>혈기' + (G.bloodPacks ? ' · 혈액팩 ' + G.bloodPacks : '') + '</span></div>' : '';
     return '<div class="status"><div class="status-top"><div class="who">' + esc(G.name) + '<small>' + esc(c.name) + ' · ' + esc(W.rankName(G)) + '</small></div>' +
       '<div class="ap" aria-label="행동력 ' + G.ap + '">' + G.day + '일차 &nbsp;' + ap + '</div></div>' +
-      '<div class="meter"><div class="meter-head"><span>생명력</span><b>' + G.hp + ' / ' + hp + '</b></div><div class="bar hp"><i style="width:' + pct(G.hp, hp) + '%"></i></div></div>' +
+      '<div class="meter"><div class="meter-head"><span>평소 생명력</span><b>' + G.hp + ' / ' + hp + '</b></div><div class="bar hp"><i style="width:' + pct(G.hp, hp) + '%"></i></div></div>' +
       '<div class="status-grid">' + stat('안 (≈' + (G.an * 10).toLocaleString('ko-KR') + '원)', Number(G.an).toLocaleString('ko-KR')) + stat('평판', G.rep) + stat('환산 등급', W.gradeName(g)) +
       stat('힘 / 체질 / 민첩', W.effStat(G, 'str') + ' / ' + G.stats.con + ' / ' + W.effStat(G, 'agi')) + stat('악명', G.infamy) + thirst + '</div></div>';
   }
@@ -138,7 +138,7 @@
       if (open) {
         h += t.choices.map(function (ch, i) {
           let how;
-          if (ch.kind === 'fight') how = '전투 (패배 시 위험) · 전리품 +20%';
+          if (ch.kind === 'fight') how = '전투 (패배 시 평소 생명력 감소) · 전리품 +20%';
           else if (ch.kind === 'safe') how = '안전, 보상 ' + Math.round(ch.mul * 100) + '%';
           else how = (ch.stat === 'conn' ? '연줄' : SN[ch.stat]) + ' 판정 성공률 ' + Math.round(W.questChance(G, q, ch) * 100) + '%, 보상 ' + Math.round(ch.mul * 100) + '%';
           return '<button class="qchoice" type="button" data-action="doQuest" data-uid="' + q.uid + '" data-idx="' + i + '"' + (G.ap < 1 ? ' disabled' : '') + '><b>' + esc(ch.label) + '</b><small class="muted">' + esc(how) + '</small></button>';
@@ -170,7 +170,7 @@
   }
 
   function shopTab(G) {
-    let h = '<div class="card"><h3>치료</h3><p class="sub">생명력 1당 ' + W.fa(W.healCost(G, 10) / 10) + '</p><div class="row">';
+    let h = '<div class="card"><h3>치료</h3><p class="sub">평소 생명력 1당 ' + W.fa(W.healCost(G, 10) / 10) + '</p><div class="row">';
     const miss = W.maxHp(G) - G.hp;
     [10, 25, miss].forEach(function (n, i) {
       const amt = Math.min(n, miss);
@@ -321,7 +321,7 @@
       action = '<div class="callout"><b>흐트러졌다</b><p>이번 라운드에는 행동할 수 없고, 받는 피해가 2배가 된다.</p><div class="row"><button class="btn primary" type="button" data-action="skip">라운드 진행</button></div></div>';
     } else action = '<div class="skills">' + skillButtons(b) + '</div>';
     const lg = S.log.slice(-60).reverse().map(function (l) { return '<li' + (l.mark ? ' class="round-mark"' : '') + '>' + esc(l.t) + '</li>'; }).join('');
-    app.innerHTML = '<section class="screen"><div><p class="eyebrow">' + esc(ctx.label) + (ctx.lethal === false ? ' · 비치명' : ' · 치명') + '</p></div>' +
+    app.innerHTML = '<section class="screen"><div><p class="eyebrow">' + esc(ctx.label) + (ctx.lethal === false ? ' · 시험 (평소 생명력 영향 없음)' : ' · 패배 시 평소 생명력 감소, 0이 되면 사망') + '</p></div>' +
       '<div class="topbar"><div class="round-badge">라운드 ' + b.round + '<small>' + esc(capNote) + '</small></div>' +
       (b.over ? '' : '<button class="btn small danger" type="button" data-action="retreat">' + (ctx.lethal === false ? '포기' : '도주(패배)') + '</button>') + '</div>' +
       '<div class="arena">' + fighterPanel(b.player, 'player', '') + '<div class="vs" aria-hidden="true">VS</div>' + fighterPanel(b.enemy, 'enemy', W.gradeName(ctx.enemy.grade)) + '</div>' +
