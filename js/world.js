@@ -216,7 +216,7 @@
     const names = EV.ENEMY_NAMES[enemyNameGroup(g)];
     return {
       name: name || pickOne(names, rng), maxHp: GR.enemyHp[g],
-      str: g === 0 ? 26 : 3 + Math.round((9 - g) * 1.7), agi: g === 0 ? 20 : Math.round(5 + (9 - g) * 1.5),
+      str: g === 0 ? 45 : 3 + Math.round((9 - g) * 2), agi: g === 0 ? 40 : Math.round(5 + (9 - g) * 2),
       wang: GR.enemyWang[g], skills: w.skills.filter(function (id) { return g < 8 || SKILLS[id].type === 'attack'; }), weaponName: w.name, grade: g,
     };
   }
@@ -257,9 +257,9 @@
     });
   }
   function tplOf(id) { return EV.QUESTS.filter(function (q) { return q.id === id; })[0]; }
-  function questNeed(g) { return 5 + (9 - g) * 2; }
+  function questNeed(g) { return 8 + (9 - g) * 3.5; }
   function questChance(G, q, choice) {
-    return clamp(0.5 + (effStat(G, choice.stat) - questNeed(q.grade)) * 0.04, 0.12, 0.92);
+    return clamp(0.5 + (effStat(G, choice.stat) - questNeed(q.grade)) * 0.05, 0.1, 0.85);
   }
   function questReward(G, q, mul, extra) {
     return {
@@ -270,7 +270,7 @@
   function questDone(G, q, rew) {
     G.an += rew.an; G.rep += rew.rep;
     G.counters.quests++; G.dayStats.quests++; G.dayStats.earned += rew.an;
-    if (G.counters.quests % 2 === 0) { G.pendingPoints++; log(G, '경험이 쌓여 능력치 포인트 +1'); }
+    if (G.counters.quests % 4 === 0) { G.pendingPoints++; log(G, '경험이 쌓여 능력치 포인트 +1'); }
   }
   function spendAP(G, n) { if (G.ap < n) return false; G.ap -= n; return true; }
   function removeQuest(G, uid) { G.quests = G.quests.filter(function (x) { return x.uid !== uid; }); }
@@ -298,7 +298,11 @@
       log(G, tpl.title + ' 성공 (+' + fa(rew.an) + ', 평판 +' + rew.rep + ')');
       return { ok: true, success: true, text: '판단이 맞았다. 의뢰를 깔끔하게 마쳤다.', reward: rew, chance: p };
     }
-    const loss = Math.ceil(maxHp(G) * 0.12);
+    if (rng() < 0.45) {
+      log(G, tpl.title + ' — 일이 틀어져 교전이 벌어졌다');
+      return { ok: true, fight: { kind: 'quest', uid: uid, grade: q.grade, lethal: true, mul: ch.mul * 0.6, label: tpl.title + ' — 일이 틀어져 교전', quest: q, ambush: true } };
+    }
+    const loss = Math.ceil(maxHp(G) * 0.15);
     G.hp = Math.max(1, G.hp - loss);
     log(G, tpl.title + ' 실패 (생명력 -' + loss + ')');
     return { ok: true, success: false, text: '일이 틀어졌다. 보상은 없고, 상처만 남았다. (생명력 -' + loss + ')', hpLoss: loss, chance: p };
