@@ -17,6 +17,9 @@
     BLOOD_PACK_EFFECT: 50,
     DRAW_BLOOD_EFFECT: 35,
     THIRST_RATE: { 3: 8, 2: 11, 1: 14 }, // 혈귀 등급별 하루 혈기 증가
+    LOSS_DEFEAT: 0.25,         // 전투에서 쓰러지면 평소 생명력이 최대치의 이만큼 깎인다
+    LOSS_RETREAT: 0.10,        // 도주·항복하면 이만큼 깎인다
+    WIN_ATTRITION: 0.08,       // 승리해도 전투에서 입은 피해 비율만큼 (최대 이 비율) 깎인다
     REGEN_RATIO: 0.10,         // 하루가 지나면 최대 생명력의 10% 회복
     SAVE_KEY: 'pm-city-life-v1',
   };
