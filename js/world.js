@@ -107,7 +107,7 @@
     }
     if (eff.hpPct) {
       const v = Math.round(maxHp(G) * eff.hpPct);
-      G.hp = clamp(G.hp + v, 1, maxHp(G)); out.push('생명력 ' + (v >= 0 ? '+' : '') + v);
+      G.hp = clamp(G.hp + v, 1, maxHp(G)); out.push('평소 생명력 ' + (v >= 0 ? '+' : '') + v);
     }
     if (eff.conn) Object.keys(eff.conn).forEach(function (k) { G.conn[k] = (G.conn[k] || 0) + eff.conn[k]; out.push(k + ' 연줄 +' + eff.conn[k]); });
     if (eff.infamy) { G.infamy += eff.infamy; out.push('악명 +' + eff.infamy); }
@@ -206,7 +206,7 @@
   function playerCfg(G) {
     let slots = G.slots.filter(function (id) { return availableSkills(G).indexOf(id) >= 0; });
     if (!slots.some(function (s) { return SKILLS[s].type === 'attack'; })) { setDefaultSlots(G); slots = G.slots; }
-    return { name: G.name, maxHp: maxHp(G), hp: G.hp, str: effStat(G, 'str'), agi: effStat(G, 'agi'),
+    return { name: G.name, maxHp: maxHp(G), str: effStat(G, 'str'), agi: effStat(G, 'agi'),
       wang: G.wang, shin: G.shin, tattoo: G.tattoo, skills: slots };
   }
   function enemyNameGroup(g) { return g >= 7 ? 'A' : g >= 4 ? 'B' : g >= 1 ? 'C' : 'D'; }
@@ -226,7 +226,7 @@
     const enemy = ctx.enemy || makeEnemy(ctx.grade, rng, ctx.enemyName);
     ctx.enemy = enemy;
     G.pending = ctx;
-    const b = Battle.createBattle(playerCfg(G), enemy, { lethal: ctx.lethal !== false, luck: luck });
+    const b = Battle.createBattle(playerCfg(G), enemy, { lethal: false, luck: luck });
     return b;
   }
 
@@ -304,8 +304,8 @@
     }
     const loss = Math.ceil(maxHp(G) * 0.15);
     G.hp = Math.max(1, G.hp - loss);
-    log(G, tpl.title + ' 실패 (생명력 -' + loss + ')');
-    return { ok: true, success: false, text: '일이 틀어졌다. 보상은 없고, 상처만 남았다. (생명력 -' + loss + ')', hpLoss: loss, chance: p };
+    log(G, tpl.title + ' 실패 (평소 생명력 -' + loss + ')');
+    return { ok: true, success: false, text: '일이 틀어졌다. 보상은 없고, 상처만 남았다. (평소 생명력 -' + loss + ')', hpLoss: loss, chance: p };
   }
 
   /* ---------- 승급 시험 / 입사 시험 ---------- */
@@ -444,7 +444,7 @@
     else {
       const hurt = Math.ceil(maxHp(G) * 0.1);
       G.an = 0; G.hp = Math.max(1, G.hp - hurt);
-      lines.push('생활비를 내지 못해 굶었다 (생명력 -' + hurt + ')');
+      lines.push('생활비를 내지 못해 굶었다 (평소 생명력 -' + hurt + ')');
     }
     if (G.career && career(G).kind === 'corp') {
       const w = career(G).wage[G.career.rankIdx];
@@ -461,11 +461,11 @@
       if (G.thirst >= 100) {
         const dmg = Math.round(maxHp(G) * 0.3);
         G.hp = Math.max(1, G.hp - dmg); G.infamy += 20; G.thirst = 60;
-        lines.push('갈증이 폭주했다! 정신을 차려 보니 거리가 어지럽다. (생명력 -' + dmg + ', 악명 +20)');
+        lines.push('갈증이 폭주했다! 정신을 차려 보니 거리가 어지럽다. (평소 생명력 -' + dmg + ', 악명 +20)');
       } else if (G.thirst >= 75) {
         const dmg = Math.round(maxHp(G) * 0.05);
         G.hp = Math.max(1, G.hp - dmg);
-        lines.push('갈증이 몸을 갉아먹는다. (생명력 -' + dmg + ')');
+        lines.push('갈증이 몸을 갉아먹는다. (평소 생명력 -' + dmg + ')');
       }
     }
     G.infamy = Math.max(0, G.infamy - 1);
@@ -519,26 +519,34 @@
   function finishBattle(G, ctx, b) {
     const P = b.player, lines = [];
     const out = b.outcome;
+    const risky = ctx.lethal !== false;       // 시험 전투는 평소 생명력에 영향이 없다
     G.pending = null;
     G.shin = P.shin; G.wang = P.wang;
-    G.hp = Math.max(0, P.hp);
     let title = '', tone = 'neutral';
 
-    if (out === 'death' || (out === 'draw' && ctx.lethal !== false)) {
-      G.dead = true; G.hp = 0;
-      G.deathCause = ctx.label + ' — ' + ctx.enemy.name + '에게 쓰러졌다.';
-      log(G, G.deathCause);
-      return { title: '쓰러졌다', lines: ['생명력이 바닥났다.'], tone: 'bad', dead: true };
-    }
-    if (out === 'draw') {
-      G.hp = 1; title = '무승부'; lines.push('둘 다 쓰러졌다. 시험은 무효 처리된다.');
-      return { title: title, lines: lines, tone: 'neutral' };
+    if (out !== 'win') {
+      const frac = out === 'retreat' ? C.LOSS_RETREAT : C.LOSS_DEFEAT;
+      const loss = risky ? Math.round(maxHp(G) * frac) : 0;
+      if (loss > 0) {
+        G.hp -= loss;
+        lines.push('평소 생명력 −' + loss + (G.hp > 0 ? ' (남은 ' + G.hp + ' / ' + maxHp(G) + ')' : ''));
+      }
+      if (G.hp <= 0) {
+        G.dead = true; G.hp = 0;
+        G.deathCause = ctx.label + ' — ' + ctx.enemy.name + '에게 지고 평소 생명력이 바닥났다.';
+        log(G, G.deathCause);
+        return { title: '쓰러졌다', lines: lines.concat(['더는 버틸 몸이 남아 있지 않다.']), tone: 'bad', dead: true };
+      }
     }
 
     if (out === 'win') {
       G.counters.wins++;
       if (ctx.kind !== 'exam' && ctx.kind !== 'corpExam') G.dayStats.wins++;
       tone = 'good'; title = '승리';
+      if (risky && P.maxHp) {
+        const lost = Math.floor(maxHp(G) * C.WIN_ATTRITION * ((P.maxHp - P.hp) / P.maxHp));
+        if (lost > 0) { G.hp = Math.max(1, G.hp - lost); lines.push('전투의 여파로 평소 생명력 −' + lost); }
+      }
       if (ctx.kind === 'quest') {
         removeQuest(G, ctx.uid);
         const rew = questReward(G, ctx.quest, ctx.mul, 1.2);
@@ -565,7 +573,6 @@
     // defeat / retreat
     tone = 'bad';
     title = out === 'retreat' ? '물러났다' : '패배';
-    if (out === 'defeat') G.hp = 1;
     if (ctx.kind === 'quest') {
       removeQuest(G, ctx.uid);
       lines.push('의뢰는 실패했다. 보상은 없다.');
