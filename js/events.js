@@ -101,39 +101,39 @@
   const QUESTS = [
     { id: 'escort', title: '호위 의뢰', intro: '화물을 실은 수레와 함께 외곽 구역까지 가야 한다. 길목마다 노리는 눈이 있다.',
       choices: [
-        { label: '정면에서 막아선다', kind: 'fight', mul: 1 },
-        { label: '좁은 샛길로 돌아간다', kind: 'check', stat: 'agi', mul: 0.9 },
-        { label: '짐을 함께 지고 서두른다', kind: 'check', stat: 'str', mul: 0.9 },
+        { label: '정면에서 막아선다', kind: 'fight', mul: 1.2 },
+        { label: '좁은 샛길로 돌아간다', kind: 'check', stat: 'agi', mul: 0.8 },
+        { label: '짐을 함께 지고 서두른다', kind: 'check', stat: 'str', mul: 0.8 },
       ] },
     { id: 'debt', title: '채권 회수', intro: '돈을 갚지 않는 자의 집 앞이다. 문 안쪽에서 인기척이 느껴진다.',
       choices: [
-        { label: '문을 걷어차고 들어간다', kind: 'fight', mul: 1 },
-        { label: '끈질기게 눌러앉는다', kind: 'check', stat: 'con', mul: 0.9 },
-        { label: '사정을 듣고 협상한다', kind: 'check', stat: 'conn', mul: 0.9 },
+        { label: '문을 걷어차고 들어간다', kind: 'fight', mul: 1.2 },
+        { label: '끈질기게 눌러앉는다', kind: 'check', stat: 'con', mul: 0.8 },
+        { label: '사정을 듣고 협상한다', kind: 'check', stat: 'conn', mul: 0.8 },
       ] },
     { id: 'sweep', title: '소굴 소탕', intro: '버려진 창고에 무리가 눌러앉았다. 주변 가게들이 해결을 부탁했다.',
       choices: [
-        { label: '정문으로 쳐들어간다', kind: 'fight', mul: 1.15 },
+        { label: '정문으로 쳐들어간다', kind: 'fight', mul: 1.35 },
         { label: '몰래 뒤로 돌아 들어간다', kind: 'check', stat: 'agi', mul: 1 },
       ] },
     { id: 'deliver', title: '급한 배달', intro: '해가 지기 전에 작은 꾸러미를 건너편 구역에 전해야 한다.',
       choices: [
-        { label: '지름길로 서둘러 달린다', kind: 'check', stat: 'agi', mul: 0.9 },
+        { label: '지름길로 서둘러 달린다', kind: 'check', stat: 'agi', mul: 0.8 },
         { label: '안전한 큰길로 천천히 간다', kind: 'safe', mul: 0.6 },
       ] },
     { id: 'guard', title: '야간 경비', intro: '밤새 창고를 지켜 달라는 의뢰다. 새벽에 수상한 그림자가 움직인다.',
       choices: [
-        { label: '졸음을 참고 밤새 버틴다', kind: 'check', stat: 'con', mul: 0.9 },
-        { label: '그림자를 먼저 친다', kind: 'fight', mul: 1 },
+        { label: '졸음을 참고 밤새 버틴다', kind: 'check', stat: 'con', mul: 0.8 },
+        { label: '그림자를 먼저 친다', kind: 'fight', mul: 1.2 },
       ] },
     { id: 'bounty', title: '현상 수배', intro: '이름 높은 도망자의 몸값이 걸렸다. 행방은 이 구역 어딘가다.',
       choices: [
-        { label: '추적해서 정면으로 붙잡는다', kind: 'fight', mul: 1.25 },
+        { label: '추적해서 정면으로 붙잡는다', kind: 'fight', mul: 1.45 },
         { label: '길목에 함정을 판다', kind: 'check', stat: 'agi', mul: 1 },
       ] },
     { id: 'salvage', title: '잔해 수거', intro: '무너진 건물 잔해에서 값나가는 물건을 건져 달라는 의뢰다.',
       choices: [
-        { label: '무너진 벽을 직접 걷어낸다', kind: 'check', stat: 'str', mul: 0.9 },
+        { label: '무너진 벽을 직접 걷어낸다', kind: 'check', stat: 'str', mul: 0.8 },
         { label: '잔해를 천천히 뒤진다', kind: 'safe', mul: 0.6 },
       ] },
   ];
