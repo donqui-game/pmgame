@@ -76,7 +76,7 @@
       hp: 0, an: birth.an, rep: 0, infamy: 0, thirst: 0, bloodPacks: 0,
       conn: conn, career: null, weapons: ['fist'], weapon: 'fist', slots: [], shin: false, wang: 0, tattoo: 0,
       ledger: [], directive: null, quests: [], uid: 1, childhood: { order: [], idx: 0 }, pendingPoints: 0,
-      transferPrompt: false, todayEvent: null, log: [], dayStats: { quests: 0, wins: 0, earned: 0 },
+      transferPrompt: false, sanity: C.SANITY_MAX, ego: false, shadow: false, todayEvent: null, log: [], dayStats: { quests: 0, wins: 0, earned: 0 },
       counters: { quests: 0, wins: 0, exams: 0, days: 0 }, pending: null, dead: false, deathCause: '',
     };
     G.hp = maxHp(G);
@@ -177,9 +177,12 @@
   function stayPinky(G) { G.transferPrompt = false; }
 
   /* ---------- 스킬 슬롯 ---------- */
+  function syncEgo(G) { SKILLS.ego.name = '개화 EGO:: ' + G.name; }
   function availableSkills(G) {
+    syncEgo(G);
     const list = WEAPONS[G.weapon].skills.slice();
     if (G.career && G.career.school) list.push.apply(list, SCHOOLS[G.career.school].skills);
+    if (G.ego) list.push('ego');
     return list;
   }
   function setDefaultSlots(G) {
@@ -204,6 +207,7 @@
 
   /* ---------- 전투 구성 ---------- */
   function playerCfg(G) {
+    syncEgo(G);
     let slots = G.slots.filter(function (id) { return availableSkills(G).indexOf(id) >= 0; });
     if (!slots.some(function (s) { return SKILLS[s].type === 'attack'; })) { setDefaultSlots(G); slots = G.slots; }
     return { name: G.name, maxHp: maxHp(G), str: effStat(G, 'str'), agi: effStat(G, 'agi'),
@@ -221,6 +225,17 @@
     };
   }
 
+  // 정신력이 0이 되면 마주치는 나의 그림자: 스탯과 스킬이 나와 같다 (생명력만 조금 더 높다)
+  function makeShadow(G) {
+    const skills = G.slots.filter(function (id) { return id !== 'ego'; });
+    return { name: G.name + '의 그림자', maxHp: Math.round(maxHp(G) * C.SHADOW_HP_MUL),
+      str: effStat(G, 'str'), agi: effStat(G, 'agi'), wang: G.wang, shin: G.shin, tattoo: G.tattoo,
+      skills: skills, weaponName: WEAPONS[G.weapon].name, grade: grade(G) };
+  }
+  function startShadow(G) {
+    if (!G.shadow) return { ok: false, reason: '그림자는 아직 나타나지 않았다' };
+    return { ok: true, fight: { kind: 'shadow', grade: grade(G), lethal: true, mul: 0, enemy: makeShadow(G), label: '그림자와의 조우' } };
+  }
   function startBattle(G, ctx, rng, luck) {
     rng = rng || Math.random;
     const enemy = ctx.enemy || makeEnemy(ctx.grade, rng, ctx.enemyName);
@@ -492,7 +507,7 @@
       const t = Math.min(G.an, Math.round(base * C.TRIBUTE_RATIO));
       G.an -= t; lines.push('상납금 ' + fa(t) + '을 바쳤다.');
     }
-    if (G.career && G.career.id === 'middle' && ctx.kind !== 'ledger') {
+    if (G.career && G.career.id === 'middle' && ctx.kind !== 'ledger' && ctx.kind !== 'shadow') {
       addLedger(G, ctx.enemy);
       lines.push(ctx.enemy.name + '의 이름이 앙갚음 장부에 올랐다.');
     }
@@ -523,6 +538,15 @@
     G.pending = null;
     G.shin = P.shin; G.wang = P.wang;
     let title = '', tone = 'neutral';
+    const isShadow = ctx.kind === 'shadow';
+    if (!isShadow) {
+      const exam = ctx.kind === 'exam' || ctx.kind === 'corpExam';
+      const d = out === 'win' ? C.SANITY_WIN : out === 'retreat' ? C.SANITY_RETREAT / (exam ? 2 : 1) : C.SANITY_LOSE / (exam ? 2 : 1);
+      const before = G.sanity;
+      G.sanity = clamp(Math.round(G.sanity + (out === 'win' ? d : -d)), 0, C.SANITY_MAX);
+      if (G.sanity !== before) lines.push('정신력 ' + (G.sanity > before ? '+' : '−') + Math.abs(G.sanity - before) + ' (현재 ' + G.sanity + ' / ' + C.SANITY_MAX + ')');
+      if (G.sanity <= 0) { G.shadow = true; lines.push('정신이 무너졌다. 어디선가 나와 같은 얼굴이 다가온다…'); }
+    }
 
     if (out !== 'win') {
       const frac = out === 'retreat' ? C.LOSS_RETREAT : C.LOSS_DEFEAT;
@@ -541,7 +565,7 @@
 
     if (out === 'win') {
       G.counters.wins++;
-      if (ctx.kind !== 'exam' && ctx.kind !== 'corpExam') G.dayStats.wins++;
+      if (ctx.kind !== 'exam' && ctx.kind !== 'corpExam' && !isShadow) G.dayStats.wins++;
       tone = 'good'; title = '승리';
       if (risky && P.maxHp) {
         const lost = Math.floor(maxHp(G) * C.WIN_ATTRITION * ((P.maxHp - P.hp) / P.maxHp));
@@ -563,6 +587,14 @@
         G.tattoo++;
         lines.push('앙갚음 완료. 강화문신을 새겼다. 합 위력 +1 (현재 +' + G.tattoo + ')');
         log(G, '강화문신 +1');
+      } else if (isShadow) {
+        G.shadow = false; G.sanity = C.SANITY_AFTER_SHADOW;
+        if (!G.ego) {
+          G.ego = true; syncEgo(G);
+          if (G.slots.length < MAX_SLOTS) G.slots.push('ego');
+          lines.push('그림자가 사라지며 힘이 스며든다. 「' + SKILLS.ego.name + '」을(를) 얻었다. 장비 탭에서 장착할 수 있다.');
+          log(G, '개화 EGO를 얻었다.');
+        } else lines.push('그림자를 다시 넘어섰다. 정신력이 ' + C.SANITY_AFTER_SHADOW + '으로 돌아왔다.');
       } else if (ctx.kind === 'encounter') {
         G.infamy = Math.max(0, G.infamy - 3);
         lines.push('치안 요원을 따돌렸다. 악명 -3');
@@ -582,6 +614,9 @@
       lines.push('입사 시험에 떨어졌다. 다시 도전할 수 있다.');
     } else if (ctx.kind === 'ledger') {
       lines.push('앙갚음에 실패했다. 이름은 장부에 남아 있다.');
+    } else if (isShadow) {
+      G.shadow = false; G.sanity = C.SANITY_AFTER_SHADOW_FAIL;
+      lines.push('그림자에게 밀려났다. 정신이 간신히 붙어 있다. (정신력 ' + C.SANITY_AFTER_SHADOW_FAIL + ')');
     } else if (ctx.kind === 'encounter') {
       const fine = Math.round(G.an * 0.25);
       G.an -= fine; G.infamy += 3;
@@ -617,6 +652,9 @@
       if (!raw) return null;
       const G = JSON.parse(raw);
       if (!G || G.v !== 1 || G.dead) return null;
+      if (G.sanity == null) G.sanity = C.SANITY_MAX;
+      if (G.ego == null) G.ego = false;
+      if (G.shadow == null) G.shadow = false;
       return G;
     } catch (e) { return null; }
   }
@@ -631,7 +669,7 @@
     applyEffects: applyEffects, currentChildhood: currentChildhood, childhoodChoose: childhoodChoose, allocate: allocate,
     canJoin: canJoin, joinCareer: joinCareer, canTransfer: canTransfer, transfer: transfer, stayPinky: stayPinky,
     availableSkills: availableSkills, setDefaultSlots: setDefaultSlots, toggleSlot: toggleSlot,
-    playerCfg: playerCfg, makeEnemy: makeEnemy, startBattle: startBattle, finishBattle: finishBattle, resolvePending: resolvePending,
+    playerCfg: playerCfg, makeEnemy: makeEnemy, startShadow: startShadow, startBattle: startBattle, finishBattle: finishBattle, resolvePending: resolvePending,
     newDirective: newDirective, directiveProgress: directiveProgress,
     genQuests: genQuests, tplOf: tplOf, questNeed: questNeed, questChance: questChance, questReward: questReward, chooseQuest: chooseQuest,
     canExam: canExam, startExam: startExam, startCorpExam: startCorpExam, startLedger: startLedger,
