@@ -221,7 +221,7 @@
     return {
       name: name || pickOne(names, rng), maxHp: GR.enemyHp[g],
       str: g === 0 ? 45 : 3 + Math.round((9 - g) * 2), agi: g === 0 ? 40 : Math.round(5 + (9 - g) * 2),
-      wang: GR.enemyWang[g], skills: w.skills.filter(function (id) { return g < 8 || SKILLS[id].type === 'attack'; }), weaponName: w.name, grade: g,
+      wang: GR.enemyWang[g], shin: g <= 2, skills: w.skills.filter(function (id) { return g < 8 || SKILLS[id].type === 'attack'; }), weaponName: w.name, grade: g,
     };
   }
 
