@@ -635,6 +635,37 @@
     return finishBattle(G, ctx, fake);
   }
 
+  /* ---------- 테스트용 조작 (신, 망, 강화문신, 안 등을 넣거나 뺀다) ---------- */
+  function debugSet(G, key, val) {
+    val = Number(val);
+    if (!isFinite(val)) return false;
+    if (key === 'wang') G.wang = clamp(Math.round(val), 0, Battle.WANG_MAX);
+    else if (key === 'tattoo') G.tattoo = clamp(Math.round(val), 0, 99);
+    else if (key === 'an') G.an = Math.max(0, Math.round(val));
+    else if (key === 'rep') G.rep = Math.max(0, Math.round(val));
+    else if (key === 'sanity') { G.sanity = clamp(Math.round(val), 0, C.SANITY_MAX); G.shadow = G.sanity <= 0; }
+    else if (key === 'hp') G.hp = clamp(Math.round(val), 1, maxHp(G));
+    else if (key === 'thirst') G.thirst = clamp(Math.round(val), 0, 100);
+    else if (key === 'points') G.pendingPoints = Math.max(0, Math.round(val));
+    else if (STATS.indexOf(key) >= 0) { G.stats[key] = clamp(Math.round(val), 0, C.STAT_CAP); G.hp = Math.min(G.hp, maxHp(G)); }
+    else return false;
+    return true;
+  }
+  function debugAdd(G, key, n) {
+    const cur = key === 'an' ? G.an : key === 'rep' ? G.rep : key === 'points' ? G.pendingPoints : key === 'wang' ? G.wang : key === 'tattoo' ? G.tattoo : null;
+    return cur == null ? false : debugSet(G, key, cur + Number(n));
+  }
+  function debugToggle(G, key) {
+    if (key === 'shin') G.shin = !G.shin;
+    else if (key === 'ego') {
+      G.ego = !G.ego;
+      if (!G.ego) G.slots = G.slots.filter(function (id) { return id !== 'ego'; });
+      else if (G.slots.length < MAX_SLOTS) G.slots.push('ego');
+      syncEgo(G);
+    } else return false;
+    return true;
+  }
+
   /* ---------- 저장 ---------- */
   function store() { try { return root.localStorage || null; } catch (e) { return null; } }
   function save(G) {
@@ -669,7 +700,7 @@
     applyEffects: applyEffects, currentChildhood: currentChildhood, childhoodChoose: childhoodChoose, allocate: allocate,
     canJoin: canJoin, joinCareer: joinCareer, canTransfer: canTransfer, transfer: transfer, stayPinky: stayPinky,
     availableSkills: availableSkills, setDefaultSlots: setDefaultSlots, toggleSlot: toggleSlot,
-    playerCfg: playerCfg, makeEnemy: makeEnemy, startShadow: startShadow, startBattle: startBattle, finishBattle: finishBattle, resolvePending: resolvePending,
+    playerCfg: playerCfg, makeEnemy: makeEnemy, debugSet: debugSet, debugAdd: debugAdd, debugToggle: debugToggle, startShadow: startShadow, startBattle: startBattle, finishBattle: finishBattle, resolvePending: resolvePending,
     newDirective: newDirective, directiveProgress: directiveProgress,
     genQuests: genQuests, tplOf: tplOf, questNeed: questNeed, questChance: questChance, questReward: questReward, chooseQuest: chooseQuest,
     canExam: canExam, startExam: startExam, startCorpExam: startCorpExam, startLedger: startLedger,
