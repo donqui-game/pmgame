@@ -20,6 +20,13 @@
     LOSS_DEFEAT: 0.25,         // 전투에서 쓰러지면 평소 생명력이 최대치의 이만큼 깎인다
     LOSS_RETREAT: 0.10,        // 도주·항복하면 이만큼 깎인다
     WIN_ATTRITION: 0.08,       // 승리해도 전투에서 입은 피해 비율만큼 (최대 이 비율) 깎인다
+    SANITY_MAX: 100,           // 정신력 (처음 100)
+    SANITY_WIN: 8,             // 전투 승리 시 회복
+    SANITY_LOSE: 20,           // 전투 패배 시 감소 (시험 전투는 절반)
+    SANITY_RETREAT: 10,        // 도주·항복 시 감소 (시험 전투는 절반)
+    SANITY_AFTER_SHADOW: 70,   // 그림자를 이긴 뒤 정신력
+    SANITY_AFTER_SHADOW_FAIL: 20, // 그림자에게 진 뒤 정신력
+    SHADOW_HP_MUL: 0.7,        // 그림자의 생명력 배수 (스탯·스킬은 나와 같다. 봇 기준 승률 약 50%)
     REGEN_RATIO: 0.10,         // 하루가 지나면 최대 생명력의 10% 회복
     SAVE_KEY: 'pm-city-life-v1',
   };
@@ -70,6 +77,8 @@
     { id: 'volley', name: '점사', weapon: 'rifle', type: 'attack', stars: 2, power: [3, 6], hits: 2, desc: '2회 연속 판정' },
     { id: 'snipe', name: '저격', weapon: 'rifle', type: 'attack', stars: 3, power: [10, 17], effect: 'pierce', pierce: 0.7, desc: '방어 값 70% 관통' },
     { id: 'retreat', name: '거리 벌리기', weapon: 'rifle', type: 'evade', power: [3, 7], desc: '회피 성공 시 빛 +1' },
+    // 개화 EGO (정신력이 바닥나 그림자를 이기면 얻는 스킬. 이름은 게임 시작 시 캐릭터 이름으로 바뀐다)
+    { id: 'ego', name: '개화 EGO', ego: true, type: 'attack', stars: 3, power: [22, 32], desc: '무너진 정신 끝에서 피어난 자신의 힘. 빛 3, 압도적인 위력' },
     // 맨손
     { id: 'punch', name: '주먹', weapon: 'fist', type: 'attack', stars: 1, power: [2, 4], desc: '기본 공격' },
     { id: 'kick', name: '발차기', weapon: 'fist', type: 'attack', stars: 2, power: [4, 8], desc: '중간 위력' },
