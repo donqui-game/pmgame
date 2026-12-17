@@ -119,7 +119,7 @@
       '<div class="ap" aria-label="행동력 ' + G.ap + '">' + G.day + '일차 &nbsp;' + ap + '</div></div>' +
       '<div class="meter"><div class="meter-head"><span>평소 생명력</span><b>' + G.hp + ' / ' + hp + '</b></div><div class="bar hp"><i style="width:' + pct(G.hp, hp) + '%"></i></div></div>' +
       '<div class="status-grid">' + stat('안 (≈' + (G.an * 10).toLocaleString('ko-KR') + '원)', Number(G.an).toLocaleString('ko-KR')) + stat('평판', G.rep) + stat('환산 등급', W.gradeName(g)) +
-      stat('힘 / 체질 / 민첩', W.effStat(G, 'str') + ' / ' + G.stats.con + ' / ' + W.effStat(G, 'agi')) + stat('악명', G.infamy) + thirst + '</div></div>';
+      stat('힘 / 체질 / 민첩', W.effStat(G, 'str') + ' / ' + G.stats.con + ' / ' + W.effStat(G, 'agi')) + stat('정신력', G.sanity + ' / ' + C.SANITY_MAX) + stat('악명', G.infamy) + thirst + '</div></div>';
   }
 
   function questTab(G) {
@@ -199,7 +199,7 @@
     h += '<div class="card"><h3>스킬 슬롯 <span class="tag">' + G.slots.length + ' / ' + W.MAX_SLOTS + '</span></h3><p class="sub">전투에 가져갈 스킬을 고른다. 무기 스킬과 화풍 스킬 중 최대 ' + W.MAX_SLOTS + '개. 공격 스킬은 최소 1개 필요하다.</p><div class="grid2">';
     av.forEach(function (id) {
       const s = SKILLS[id], on = G.slots.indexOf(id) >= 0;
-      h += '<button class="slot ' + s.type + '" type="button" data-action="slot" data-id="' + id + '" aria-pressed="' + on + '"><b>' + esc(s.name) + (s.stars ? ' ' + '★'.repeat(s.stars) : '') + '</b>' +
+      h += '<button class="slot ' + s.type + (s.ego ? ' ego' : '') + '" type="button" data-action="slot" data-id="' + id + '" aria-pressed="' + on + '"><b>' + esc(s.name) + (s.stars ? ' ' + '★'.repeat(s.stars) : '') + '</b>' +
         '<span class="sub">' + typeLabel[s.type] + ' · 빛 ' + s.cost + ' · 위력 ' + s.power[0] + '~' + s.power[1] + (s.hits > 1 ? ' ×' + s.hits : '') + '</span><span class="sub">' + esc(s.desc) + '</span></button>';
     });
     h += '</div></div><div class="card"><h3>몸 상태</h3><div class="stat-grid">' + stat('힘', G.stats.str) + stat('체질', G.stats.con) + stat('민첩', G.stats.agi) +
@@ -248,7 +248,16 @@
 
   function renderHub() {
     const G = S.G;
+    if (G.shadow) {
+      app.innerHTML = '<section class="screen">' + statusHtml() + noticeHtml() +
+        '<div class="card warn shadow-card"><h3>정신이 바닥났다</h3><p>눈을 뜨자 골목 끝에 누군가 서 있다. 걸음걸이도, 숨소리도, 들고 있는 것도 나와 같다.</p>' +
+        '<p class="sub">나의 그림자와 싸워야 한다. 이기면 힘이 깨어나고, 지면 평소 생명력을 잃는다. 도망쳐도 정신력은 ' + C.SANITY_AFTER_SHADOW_FAIL + '까지만 돌아온다.</p>' +
+        '<div class="row"><button class="btn primary" type="button" data-action="shadow">그림자와 맞선다</button></div></div></section>';
+      S.focus = '[data-action="shadow"]';
+      return;
+    }
     let top = '';
+    if (G.sanity <= 30) top += '<div class="alert red">정신력이 ' + G.sanity + '이다. 0이 되면 나의 그림자와 마주친다.</div>';
     if (G.transferPrompt) top += '<div class="alert">소지에서 새 계급에 올랐다. 소속 탭에서 다른 손가락으로 이적하거나, 그대로 소지에 남을 수 있다. <button class="btn small" type="button" data-action="stayPinky">소지에 남는다</button></div>';
     if (W.isHyeolgwi(G) && G.thirst >= 50) top += '<div class="alert red">혈기가 ' + G.thirst + '이다. 능력치가 떨어지고 있다.</div>';
     const ev = W.currentDaily(G);
@@ -300,7 +309,7 @@
     const P = b.player;
     return P.skills.map(function (id, i) {
       const s = SKILLS[id], bonus = Battle.bonusFor(P, s), ok = Battle.canUse(b, P, id);
-      return '<button class="skill ' + s.type + '" type="button" data-action="skill" data-skill="' + id + '"' + (ok ? '' : ' disabled title="빛이 부족하다"') + '>' +
+      return '<button class="skill ' + s.type + (s.ego ? ' ego' : '') + '" type="button" data-action="skill" data-skill="' + id + '"' + (ok ? '' : ' disabled title="빛이 부족하다"') + '>' +
         '<span class="top"><span class="nm">' + esc(s.name) + '</span><kbd>' + (i + 1) + '</kbd></span>' +
         '<span class="stars">' + (s.stars ? '★'.repeat(s.stars) : '&nbsp;') + '</span>' +
         '<span class="meta"><span>' + typeLabel[s.type] + '</span><span>빛 ' + s.cost + '</span><span>위력 ' + (s.power[0] + bonus) + '~' + (s.power[1] + bonus) + (s.hits > 1 ? ' ×' + s.hits : '') + '</span></span>' +
@@ -436,6 +445,7 @@
       else setNotice(res.success ? '의뢰 성공' : '의뢰 실패', [res.text].concat(res.reward ? ['+' + W.fa(res.reward.an) + ', 평판 +' + res.reward.rep] : []), res.success ? 'good' : 'bad');
       commit(); render();
     },
+    shadow: function () { const r = W.startShadow(S.G); if (r.fight) { launch(r.fight); return; } say(r); render(); },
     exam: function () { const r = W.startExam(S.G); if (r.fight) { launch(r.fight); return; } say(r); render(); },
     ledger: function (el) { const r = W.startLedger(S.G, Number(el.dataset.idx)); if (r.fight) { launch(r.fight); return; } say(r); render(); },
     drawBlood: function () {
