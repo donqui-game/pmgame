@@ -242,6 +242,29 @@
     return h;
   }
 
+  function debugTab(G) {
+    const num = function (key, label, cur, max) {
+      return '<div class="field"><label for="dbg-' + key + '">' + label + ' (현재 ' + cur + ')</label><div class="row">' +
+        '<input id="dbg-' + key + '" type="number" min="0"' + (max ? ' max="' + max + '"' : '') + ' value="' + cur + '">' +
+        '<button class="btn small" type="button" data-action="dbgSet" data-key="' + key + '">설정</button></div></div>';
+    };
+    const quick = function (key, amounts) {
+      return '<div class="row">' + amounts.map(function (n) {
+        return '<button class="btn small" type="button" data-action="dbgAdd" data-key="' + key + '" data-n="' + n + '">' + (n > 0 ? '+' : '') + n.toLocaleString('ko-KR') + '</button>';
+      }).join('') + '</div>';
+    };
+    return '<div class="alert">테스트용 조작이다. 값을 바꾸면 바로 저장된다.</div>' +
+      '<div class="card"><h3>신(心) · 개화 EGO</h3><div class="row">' +
+      '<button class="btn small" type="button" data-action="dbgToggle" data-key="shin">신(心): ' + (G.shin ? '있음 (끄기)' : '없음 (켜기)') + '</button>' +
+      '<button class="btn small" type="button" data-action="dbgToggle" data-key="ego">개화 EGO: ' + (G.ego ? '있음 (끄기)' : '없음 (켜기)') + '</button></div></div>' +
+      '<div class="card"><h3>망(望) · 강화문신</h3><div class="grid2">' + num('wang', '망 (0~' + Battle.WANG_MAX + ')', G.wang, Battle.WANG_MAX) + num('tattoo', '강화문신 (0~99)', G.tattoo, 99) + '</div></div>' +
+      '<div class="card"><h3>재화(안) · 평판</h3><div class="grid2">' + num('an', '안', G.an) + num('rep', '평판', G.rep) + '</div>' +
+      '<p class="sub">안</p>' + quick('an', [-100000, 100000, 1000000, 10000000]) + '<p class="sub">평판</p>' + quick('rep', [-1000, 1000, 10000]) + '</div>' +
+      '<div class="card"><h3>몸과 마음</h3><div class="grid2">' + num('hp', '평소 생명력 (1~' + W.maxHp(G) + ')', G.hp, W.maxHp(G)) + num('sanity', '정신력 (0이면 그림자 조우)', G.sanity, C.SANITY_MAX) +
+      num('str', '힘', G.stats.str, C.STAT_CAP) + num('con', '체질', G.stats.con, C.STAT_CAP) + num('agi', '민첩', G.stats.agi, C.STAT_CAP) +
+      num('points', '남은 능력치 포인트', G.pendingPoints) + (W.isHyeolgwi(G) ? num('thirst', '혈기 (0~100)', G.thirst, 100) : '') + '</div></div>';
+  }
+
   function logTab(G) {
     return '<div class="card"><h3>기록</h3><ol class="logl">' + G.log.map(function (l) { return '<li><span class="muted">' + l.day + '일차</span> ' + esc(l.text) + '</li>'; }).join('') + '</ol></div>';
   }
@@ -266,8 +289,8 @@
         return '<button class="choice" type="button" data-action="daily" data-idx="' + i + '"><b>' + esc(c.label) + '</b></button>';
       }).join('') + '</div></div>';
     }
-    const tabs = [['quests', '의뢰'], ['rank', '계급'], ['shop', '상점'], ['gear', '장비'], ['career', '소속'], ['log', '기록']];
-    const body = { quests: questTab, rank: rankTab, shop: shopTab, gear: gearTab, career: careerTab, log: logTab }[S.tab](G);
+    const tabs = [['quests', '의뢰'], ['rank', '계급'], ['shop', '상점'], ['gear', '장비'], ['career', '소속'], ['log', '기록'], ['debug', '테스트']];
+    const body = { quests: questTab, rank: rankTab, shop: shopTab, gear: gearTab, career: careerTab, log: logTab, debug: debugTab }[S.tab](G);
     app.innerHTML = '<section class="screen">' + statusHtml() + noticeHtml() + allocHtml(G) + top +
       '<div class="tabs" role="tablist">' + tabs.map(function (t) { return '<button class="tab" role="tab" type="button" data-action="tab" data-tab="' + t[0] + '" aria-selected="' + (S.tab === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div>' +
       '<div class="panel">' + body + '</div>' +
@@ -445,6 +468,13 @@
       else setNotice(res.success ? '의뢰 성공' : '의뢰 실패', [res.text].concat(res.reward ? ['+' + W.fa(res.reward.an) + ', 평판 +' + res.reward.rep] : []), res.success ? 'good' : 'bad');
       commit(); render();
     },
+    dbgToggle: function (el) { W.debugToggle(S.G, el.dataset.key); commit(); render(); },
+    dbgSet: function (el) {
+      const inp = document.getElementById('dbg-' + el.dataset.key);
+      if (inp) W.debugSet(S.G, el.dataset.key, inp.value);
+      commit(); render();
+    },
+    dbgAdd: function (el) { W.debugAdd(S.G, el.dataset.key, Number(el.dataset.n)); commit(); render(); },
     shadow: function () { const r = W.startShadow(S.G); if (r.fight) { launch(r.fight); return; } say(r); render(); },
     exam: function () { const r = W.startExam(S.G); if (r.fight) { launch(r.fight); return; } say(r); render(); },
     ledger: function (el) { const r = W.startLedger(S.G, Number(el.dataset.idx)); if (r.fight) { launch(r.fight); return; } say(r); render(); },
