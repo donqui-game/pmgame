@@ -278,3 +278,8 @@ table.rank tr.done td { color: var(--muted); }
 
 .logl { display: grid; gap: 6px; font-size: 14px; max-height: 420px; overflow: auto; }
 .logl li { padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+
+.skill.ego, .slot.ego { border-color: #8f5fd0; border-left-color: #c9a2ff; background: linear-gradient(120deg, #1b1426, #181a20 70%); box-shadow: 0 0 14px rgba(160, 110, 230, .25); }
+.skill.ego .nm, .slot.ego b { color: #dcc2ff; }
+.skill.ego:hover:not(:disabled) { background: linear-gradient(120deg, #241933, #1e2027 70%); border-left-color: #c9a2ff; }
+.shadow-card { border-left-color: #8f5fd0; }
