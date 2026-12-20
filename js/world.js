@@ -76,7 +76,7 @@
       hp: 0, an: birth.an, rep: 0, infamy: 0, thirst: 0, bloodPacks: 0,
       conn: conn, career: null, weapons: ['fist'], weapon: 'fist', slots: [], shin: false, wang: 0, tattoo: 0,
       ledger: [], directive: null, quests: [], uid: 1, childhood: { order: [], idx: 0 }, pendingPoints: 0,
-      transferPrompt: false, sanity: C.SANITY_MAX, ego: false, shadow: false, todayEvent: null, log: [], dayStats: { quests: 0, wins: 0, earned: 0 },
+      transferPrompt: false, run: null, roboToday: false, sanity: C.SANITY_MAX, ego: false, shadow: false, todayEvent: null, log: [], dayStats: { quests: 0, wins: 0, earned: 0 },
       counters: { quests: 0, wins: 0, exams: 0, days: 0 }, pending: null, dead: false, deathCause: '',
     };
     G.hp = maxHp(G);
@@ -489,6 +489,7 @@
     G.day++; G.counters.days++; G.ap = G.apMax;
     G.dayStats = { quests: 0, wins: 0, earned: 0 };
     G.quests = genQuests(G, rng);
+    G.roboToday = !G.run && grade(G) <= DATA.ROBO.minGrade && rng() < DATA.ROBO.chance;
     if (G.career && G.career.id === 'index') G.directive = newDirective(G, rng);
     G.todayEvent = rng() < 0.55 ? pickOne(EV.DAILY, rng).id : null;
     lines.forEach(function (t) { log(G, t); });
@@ -507,7 +508,7 @@
       const t = Math.min(G.an, Math.round(base * C.TRIBUTE_RATIO));
       G.an -= t; lines.push('상납금 ' + fa(t) + '을 바쳤다.');
     }
-    if (G.career && G.career.id === 'middle' && ctx.kind !== 'ledger' && ctx.kind !== 'shadow') {
+    if (G.career && G.career.id === 'middle' && ctx.kind !== 'ledger' && ctx.kind !== 'shadow' && ctx.kind !== 'robo') {
       addLedger(G, ctx.enemy);
       lines.push(ctx.enemy.name + '의 이름이 앙갚음 장부에 올랐다.');
     }
@@ -587,6 +588,8 @@
         G.tattoo++;
         lines.push('앙갚음 완료. 강화문신을 새겼다. 합 위력 +1 (현재 +' + G.tattoo + ')');
         log(G, '강화문신 +1');
+      } else if (ctx.kind === 'robo') {
+        roboWin(G, ctx, lines);
       } else if (isShadow) {
         G.shadow = false; G.sanity = C.SANITY_AFTER_SHADOW;
         if (!G.ego) {
@@ -614,6 +617,8 @@
       lines.push('입사 시험에 떨어졌다. 다시 도전할 수 있다.');
     } else if (ctx.kind === 'ledger') {
       lines.push('앙갚음에 실패했다. 이름은 장부에 남아 있다.');
+    } else if (ctx.kind === 'robo') {
+      roboFail(G, lines);
     } else if (isShadow) {
       G.shadow = false; G.sanity = C.SANITY_AFTER_SHADOW_FAIL;
       lines.push('그림자에게 밀려났다. 정신이 간신히 붙어 있다. (정신력 ' + C.SANITY_AFTER_SHADOW_FAIL + ')');
@@ -635,6 +640,156 @@
     return finishBattle(G, ctx, fake);
   }
 
+
+  /* ---------- 로보토미 지부 순회 (의뢰: 행동력 3을 모두 쓰고 1~3층을 돈다) ---------- */
+  const ROBO = DATA.ROBO;
+  const NODE_NAMES = { normal: '일반', elite: '정예', focus: '집중', mystery: '?', shop: '상점', boss: '보스' };
+  function rollNodeType(rng) {
+    const r = rng();
+    return r < 0.45 ? 'normal' : r < 0.62 ? 'focus' : r < 0.82 ? 'elite' : 'mystery';
+  }
+  // 한 층: 갈래 길 3칸 + 상점 + 보스. 각 칸에는 항상 가운데 줄(1)이 있어 끊기지 않는다.
+  function genRoboFloor(rng) {
+    const cols = [];
+    for (let c = 0; c < 3; c++) {
+      const r = rng();
+      const extra = r < 0.34 ? [0] : r < 0.68 ? [2] : [0, 2];
+      cols.push([1].concat(extra).sort().map(function (row) { return { row: row, type: rollNodeType(rng), done: false }; }));
+    }
+    cols.push([{ row: 1, type: 'shop', done: false }]);
+    cols.push([{ row: 1, type: 'boss', done: false }]);
+    return cols;
+  }
+  function roboAvailable(G) { return !G.run && !!G.roboToday && grade(G) <= ROBO.minGrade; }
+  function startRobo(G, rng) {
+    rng = rng || Math.random;
+    if (G.run) return { ok: false, reason: '이미 순회 중이다' };
+    if (G.ap < G.apMax) return { ok: false, reason: '행동력 ' + G.apMax + '이 모두 필요하다' };
+    G.ap = 0; G.roboToday = false;
+    G.run = { floor: 0, map: genRoboFloor(rng), pos: null, cur: null, an: 0, rep: 0, cleared: 0 };
+    log(G, '로보토미 지부 순회를 시작했다.');
+    return { ok: true };
+  }
+  function roboNode(G, col, row) {
+    const c = G.run.map[col];
+    return c ? c.filter(function (n) { return n.row === row; })[0] : null;
+  }
+  function roboOptions(G) {
+    const run = G.run;
+    if (!run || run.cur) return [];
+    const nc = run.pos ? run.pos.col + 1 : 0;
+    const col = run.map[nc] || [];
+    return col.filter(function (n) { return !n.done && (!run.pos || Math.abs(n.row - run.pos.row) <= 1); })
+      .map(function (n) { return { col: nc, row: n.row, type: n.type }; });
+  }
+  function roboGrade(G, type) {
+    const f = ROBO.floors[G.run.floor];
+    return type === 'boss' ? f.boss : type === 'elite' ? f.elite : f.normal;
+  }
+  function roboMark(G) {
+    const cur = G.run.cur;
+    roboNode(G, cur.col, cur.row).done = true;
+    G.run.pos = { col: cur.col, row: cur.row };
+    G.run.cur = null;
+  }
+  function roboEnter(G, col, row, rng) {
+    rng = rng || Math.random;
+    const ok = roboOptions(G).some(function (o) { return o.col === col && o.row === row; });
+    if (!ok) return { ok: false, reason: '갈 수 없는 길이다' };
+    const node = roboNode(G, col, row), f = ROBO.floors[G.run.floor];
+    G.run.cur = { col: col, row: row, type: node.type };
+    if (node.type === 'normal' || node.type === 'elite' || node.type === 'boss') {
+      const g = roboGrade(G, node.type);
+      const cls = node.type === 'boss' ? f.bossClass : node.type === 'elite' ? f.eliteClass : f.normalClass;
+      const enemy = makeEnemy(g, rng, ROBO.names[cls][Math.floor(rng() * ROBO.names[cls].length)]);
+      if (node.type === 'boss') enemy.maxHp = Math.round(enemy.maxHp * ROBO.bossHpMul);
+      enemy.cls = cls;
+      return { ok: true, fight: { kind: 'robo', grade: g, lethal: true, mul: 0, enemy: enemy, nodeType: node.type,
+        label: '로보토미 지부 ' + f.name + ' · ' + NODE_NAMES[node.type] + ' 전투 (' + cls + ')' } };
+    }
+    if (node.type === 'mystery') {
+      const lines = [];
+      const r = rng();
+      let title;
+      if (r < 0.5) {
+        const an = Math.round(GR.an[f.normal] * ROBO.eventAn);
+        G.run.an += an; title = '버려진 보관함';
+        lines.push('쓸 만한 물건이 남아 있었다. 순회 보상에 ' + fa(an) + '이 더해졌다.');
+      } else if (r < 0.75) {
+        const loss = Math.max(1, Math.round(maxHp(G) * 0.1));
+        G.hp = Math.max(1, G.hp - loss); title = '작동하는 함정';
+        lines.push('복도의 장치가 작동했다. 평소 생명력 −' + loss);
+      } else {
+        const before = G.sanity;
+        G.sanity = Math.max(0, G.sanity - 10); title = '들려오는 속삭임';
+        lines.push('벽 너머에서 무언가 속삭였다. 정신력 −' + (before - G.sanity) + ' (현재 ' + G.sanity + ')');
+        if (G.sanity <= 0) { G.shadow = true; lines.push('정신이 무너졌다. 어디선가 나와 같은 얼굴이 다가온다…'); }
+      }
+      roboMark(G);
+      return { ok: true, title: title, lines: lines };
+    }
+    return { ok: true, panel: node.type }; // focus, shop
+  }
+  function roboRest(G) {
+    if (!G.run || !G.run.cur || G.run.cur.type !== 'focus') return { ok: false, reason: '쉴 수 없다' };
+    const heal = Math.min(maxHp(G) - G.hp, Math.round(maxHp(G) * ROBO.restHeal));
+    G.hp += heal;
+    const before = G.sanity;
+    G.sanity = Math.min(C.SANITY_MAX, G.sanity + ROBO.restSanity);
+    roboMark(G);
+    return { ok: true, lines: ['숨을 고르고 장비를 정비했다. 평소 생명력 +' + heal + ', 정신력 +' + (G.sanity - before)] };
+  }
+  function roboCalm(G) {
+    if (!G.run || !G.run.cur || G.run.cur.type !== 'shop') return { ok: false, reason: '살 수 없다' };
+    if (G.sanity >= C.SANITY_MAX) return { ok: false, reason: '정신력이 가득 차 있다' };
+    if (G.an < ROBO.calmPrice) return { ok: false, reason: '안이 모자라다' };
+    G.an -= ROBO.calmPrice;
+    const before = G.sanity;
+    G.sanity = Math.min(C.SANITY_MAX, G.sanity + ROBO.calmSanity);
+    return { ok: true, lines: ['정신 안정제를 샀다. 정신력 +' + (G.sanity - before)] };
+  }
+  function roboLeaveShop(G) {
+    if (!G.run || !G.run.cur || G.run.cur.type !== 'shop') return false;
+    roboMark(G); return true;
+  }
+  function roboPayout(G, ratio, lines, extraAn, extraRep) {
+    const run = G.run;
+    const an = Math.round((run.an * ratio + (extraAn || 0)) * questBonus(G));
+    const rep = Math.round(run.rep * ratio + (extraRep || 0));
+    G.an += an; G.rep += rep;
+    G.counters.quests++; G.dayStats.quests++; G.dayStats.earned += an;
+    if (G.counters.quests % 4 === 0) { G.pendingPoints++; log(G, '경험이 쌓여 능력치 포인트 +1'); }
+    lines.push('순회 보상: ' + fa(an) + ', 평판 +' + rep);
+    log(G, '로보토미 지부 순회 종료 (+' + fa(an) + ', 평판 +' + rep + ')');
+    G.run = null;
+  }
+  function roboLeave(G) {
+    if (!G.run || G.run.cur) return { ok: false, reason: '지금은 철수할 수 없다' };
+    const lines = ['순회에서 철수했다. 쌓인 보상의 ' + Math.round(ROBO.leaveRatio * 100) + '%만 받는다.'];
+    roboPayout(G, ROBO.leaveRatio, lines);
+    return { ok: true, lines: lines };
+  }
+  function roboWin(G, ctx, lines) {
+    const run = G.run;
+    const m = ROBO.mult[ctx.nodeType];
+    const an = Math.round(GR.an[ctx.grade] * m), rep = Math.round(repReward(ctx.grade) * m);
+    run.an += an; run.rep += rep; run.cleared++;
+    lines.push('순회 보상이 쌓였다: ' + fa(an) + ', 평판 +' + rep);
+    roboMark(G);
+    if (ctx.nodeType !== 'boss') return;
+    if (run.floor < ROBO.floors.length - 1) {
+      lines.push(ROBO.floors[run.floor].name + ' 보스를 쓰러뜨렸다. ' + ROBO.floors[run.floor + 1].name + '으로 올라간다.');
+      run.floor++; run.map = genRoboFloor(Math.random); run.pos = null;
+    } else {
+      lines.push('마지막 층의 보스까지 쓰러뜨렸다. 지부 순회를 완주했다!');
+      roboPayout(G, 1, lines, GR.an[1] * ROBO.clearBonus, repReward(1) * ROBO.clearBonus);
+    }
+  }
+  function roboFail(G, lines) {
+    lines.push('순회는 여기서 끝났다. 쌓인 보상의 ' + Math.round(ROBO.failRatio * 100) + '%만 받는다.');
+    roboPayout(G, ROBO.failRatio, lines);
+  }
+
   /* ---------- 저장 ---------- */
   function store() { try { return root.localStorage || null; } catch (e) { return null; } }
   function save(G) {
@@ -652,6 +807,8 @@
       if (!raw) return null;
       const G = JSON.parse(raw);
       if (!G || G.v !== 1 || G.dead) return null;
+      if (G.run === undefined) G.run = null;
+      if (G.roboToday == null) G.roboToday = false;
       if (G.sanity == null) G.sanity = C.SANITY_MAX;
       if (G.ego == null) G.ego = false;
       if (G.shadow == null) G.shadow = false;
@@ -669,7 +826,8 @@
     applyEffects: applyEffects, currentChildhood: currentChildhood, childhoodChoose: childhoodChoose, allocate: allocate,
     canJoin: canJoin, joinCareer: joinCareer, canTransfer: canTransfer, transfer: transfer, stayPinky: stayPinky,
     availableSkills: availableSkills, setDefaultSlots: setDefaultSlots, toggleSlot: toggleSlot,
-    playerCfg: playerCfg, makeEnemy: makeEnemy, startShadow: startShadow, startBattle: startBattle, finishBattle: finishBattle, resolvePending: resolvePending,
+    playerCfg: playerCfg, makeEnemy: makeEnemy, roboAvailable: roboAvailable, startRobo: startRobo, roboOptions: roboOptions, roboEnter: roboEnter, roboRest: roboRest, roboCalm: roboCalm, roboLeaveShop: roboLeaveShop, roboLeave: roboLeave, NODE_NAMES: NODE_NAMES,
+    startShadow: startShadow, startBattle: startBattle, finishBattle: finishBattle, resolvePending: resolvePending,
     newDirective: newDirective, directiveProgress: directiveProgress,
     genQuests: genQuests, tplOf: tplOf, questNeed: questNeed, questChance: questChance, questReward: questReward, chooseQuest: chooseQuest,
     canExam: canExam, startExam: startExam, startCorpExam: startCorpExam, startLedger: startLedger,
