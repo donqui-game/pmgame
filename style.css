@@ -283,3 +283,17 @@ table.rank tr.done td { color: var(--muted); }
 .skill.ego .nm, .slot.ego b { color: #dcc2ff; }
 .skill.ego:hover:not(:disabled) { background: linear-gradient(120deg, #241933, #1e2027 70%); border-left-color: #c9a2ff; }
 .shadow-card { border-left-color: #8f5fd0; }
+
+/* 로보토미 지부 순회 지도 */
+.rmap { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px 8px; background: radial-gradient(600px 240px at 50% 0, #1b1624 0%, var(--bg-2) 70%); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 10px; }
+.rnode { min-height: 58px; padding: 6px 2px; text-align: center; cursor: default; background: var(--panel); border: 1px solid #3a3d48; border-radius: 10px; display: grid; align-content: center; gap: 2px; color: var(--muted); }
+.rnode.empty { border: 0; background: none; }
+.rnode b { font-size: 14px; color: #cfccc3; }
+.rnode small { font-size: 10px; letter-spacing: .04em; }
+.rnode.elite { border-color: #7a4a22; } .rnode.boss { border-color: #8a3030; } .rnode.focus { border-color: #2f5a41; } .rnode.shop { border-color: #5d4a1c; }
+.rnode.reach { cursor: pointer; border-color: var(--accent); box-shadow: 0 0 12px rgba(224, 169, 59, .35); color: var(--text); }
+.rnode.reach:hover { background: #1f1c13; }
+.rnode.done { opacity: .4; }
+.rnode.here { opacity: 1; border-color: var(--good); box-shadow: 0 0 10px rgba(88, 179, 122, .35); }
+.rnode.cur { border-color: var(--accent); }
+@media (max-width: 640px) { .rnode b { font-size: 12px; } .rmap { gap: 8px 4px; padding: 10px 6px; } }
