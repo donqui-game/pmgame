@@ -128,6 +128,13 @@
       const d = G.directive;
       h += '<div class="card good"><h3>오늘의 지령 <span class="tag good">' + W.directiveProgress(G) + ' / ' + d.target + '</span></h3><p>' + esc(d.desc) + '</p><p class="sub">완수 시 ' + W.fa(d.an) + ', 평판 +' + d.rep + ' · 실패 시 평판 −' + Math.round(d.rep / 2) + '</p></div>';
     }
+    if (W.roboAvailable(G)) {
+      const can = G.ap >= G.apMax;
+      h += '<div class="card good"><h3>로보토미 지부 순회 <span class="tag good">특별 의뢰</span></h3>' +
+        '<p class="sub">환상체가 풀려난 지부를 1층부터 3층까지 돈다. 층마다 갈래 길이 있고, 길목의 환상체와 싸우며 상점과 휴식 지점을 지나 층 보스에 닿는다. 행동력 ' + G.apMax + '을 모두 쓴다.</p>' +
+        '<p class="sub">1층 ZAYIN·TETH, 2층 HE·WAW, 3층 HE·ALEPH. 보상은 순회를 마칠 때 한꺼번에 받고, 도중에 지거나 철수하면 일부만 받는다.</p>' +
+        '<div class="row"><button class="btn primary" type="button" data-action="roboStart"' + (can ? '' : ' disabled') + '>순회 시작 (행동력 ' + G.apMax + ')</button>' + (can ? '' : '<span class="sub">행동력이 가득 찬 상태에서만 시작할 수 있다.</span>') + '</div></div>';
+    }
     h += '<p class="sub">의뢰는 환산 등급(' + W.gradeName(W.grade(G)) + ')에 맞춰 배정된다. 한 번 선택하면 행동력 1을 쓴다.</p>';
     if (!G.quests.length) h += '<div class="card"><p>오늘 받을 수 있는 의뢰가 더 없다. 하루를 마치자.</p></div>';
     G.quests.forEach(function (q) {
@@ -246,6 +253,46 @@
     return '<div class="card"><h3>기록</h3><ol class="logl">' + G.log.map(function (l) { return '<li><span class="muted">' + l.day + '일차</span> ' + esc(l.text) + '</li>'; }).join('') + '</ol></div>';
   }
 
+  function runNodeHtml(G, c, r) {
+    const run = G.run, node = run.map[c].filter(function (n) { return n.row === r; })[0];
+    if (!node) return '<div class="rnode empty"></div>';
+    const f = DATA.ROBO.floors[run.floor];
+    const opt = W.roboOptions(G).some(function (o) { return o.col === c && o.row === r; });
+    const isCur = run.cur && run.cur.col === c && run.cur.row === r;
+    const here = run.pos && run.pos.col === c && run.pos.row === r;
+    const cls = node.type === 'boss' ? f.bossClass : node.type === 'elite' ? f.eliteClass : node.type === 'normal' ? f.normalClass : '';
+    const label = W.NODE_NAMES[node.type];
+    return '<button type="button" class="rnode ' + node.type + (node.done ? ' done' : '') + (opt ? ' reach' : '') + (isCur ? ' cur' : '') + (here ? ' here' : '') + '"' +
+      (opt ? ' data-action="roboGo" data-col="' + c + '" data-row="' + r + '"' : ' disabled') + '><b>' + esc(label) + '</b>' + (cls ? '<small>' + cls + '</small>' : '') + '</button>';
+  }
+
+  function renderRun() {
+    const G = S.G, run = G.run, f = DATA.ROBO.floors[run.floor];
+    let grid = '';
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 5; c++) grid += runNodeHtml(G, c, r);
+    let body;
+    if (run.cur && run.cur.type === 'focus') {
+      body = '<div class="card good"><h3>집중</h3><p>복도 끝의 빈 방이다. 잠시 숨을 고르고 장비를 정비할 수 있다.</p>' +
+        '<p class="sub">평소 생명력 ' + Math.round(DATA.ROBO.restHeal * 100) + '% 회복, 정신력 +' + DATA.ROBO.restSanity + '</p>' +
+        '<div class="row"><button class="btn primary" type="button" data-action="roboRest">정비한다</button></div></div>';
+    } else if (run.cur && run.cur.type === 'shop') {
+      const miss = G.hp < W.maxHp(G);
+      body = '<div class="card"><h3>상점</h3><p>지부 안쪽의 자판기와 간이 진료대가 아직 작동한다.</p><div class="row">' +
+        '<button class="btn small" type="button" data-action="roboHeal"' + (miss ? '' : ' disabled') + '>평소 생명력 전부 치료 (' + W.fa(miss ? W.healCost(G, W.maxHp(G) - G.hp) : 0) + ')</button>' +
+        '<button class="btn small" type="button" data-action="roboCalm"' + (G.sanity >= C.SANITY_MAX || G.an < DATA.ROBO.calmPrice ? ' disabled' : '') + '>정신 안정제 (' + W.fa(DATA.ROBO.calmPrice) + ', 정신력 +' + DATA.ROBO.calmSanity + ')</button></div>' +
+        '<div class="row"><button class="btn primary" type="button" data-action="roboShopDone">다음 길로</button></div></div>';
+    } else {
+      const opts = W.roboOptions(G);
+      body = '<div class="card"><h3>어느 길로 갈까</h3><p class="sub">빛나는 칸으로 나아갈 수 있다. 지금 위치에서 한 칸 위·아래·앞으로 이어진 길만 고를 수 있다. ' + (opts.length ? '' : '갈 수 있는 길이 없다.') + '</p>' +
+        '<div class="row"><button class="btn small danger" type="button" data-action="roboLeave">철수 (보상의 ' + Math.round(DATA.ROBO.leaveRatio * 100) + '%)</button></div></div>';
+    }
+    app.innerHTML = '<section class="screen">' + statusHtml() + noticeHtml() +
+      '<div><p class="eyebrow">로보토미 지부 순회</p><h1>' + esc(f.name) + '</h1>' +
+      '<p class="lead">쌓인 보상: ' + W.fa(run.an) + ' · 평판 ' + run.rep + ' · 처치 ' + run.cleared + '</p></div>' +
+      '<div class="rmap" role="group" aria-label="' + esc(f.name) + ' 지도">' + grid + '</div>' + body + '</section>';
+    S.focus = null;
+  }
+
   function renderHub() {
     const G = S.G;
     if (G.shadow) {
@@ -256,6 +303,7 @@
       S.focus = '[data-action="shadow"]';
       return;
     }
+    if (G.run) { renderRun(); return; }
     let top = '';
     if (G.sanity <= 30) top += '<div class="alert red">정신력이 ' + G.sanity + '이다. 0이 되면 나의 그림자와 마주친다.</div>';
     if (G.transferPrompt) top += '<div class="alert">소지에서 새 계급에 올랐다. 소속 탭에서 다른 손가락으로 이적하거나, 그대로 소지에 남을 수 있다. <button class="btn small" type="button" data-action="stayPinky">소지에 남는다</button></div>';
@@ -445,6 +493,20 @@
       else setNotice(res.success ? '의뢰 성공' : '의뢰 실패', [res.text].concat(res.reward ? ['+' + W.fa(res.reward.an) + ', 평판 +' + res.reward.rep] : []), res.success ? 'good' : 'bad');
       commit(); render();
     },
+    roboStart: function () { const r = W.startRobo(S.G); if (!r.ok) setNotice(r.reason, [], 'bad'); else { S.notice = null; setNotice('로보토미 지부에 들어섰다', ['1층부터 시작한다. 길을 고르자.'], 'good'); } commit(); render(); },
+    roboGo: function (el) {
+      const r = W.roboEnter(S.G, Number(el.dataset.col), Number(el.dataset.row));
+      if (!r.ok) { setNotice(r.reason, [], 'bad'); render(); return; }
+      if (r.fight) { S.notice = null; launch(r.fight); return; }
+      S.notice = null;
+      if (r.lines) setNotice(r.title, r.lines, '');
+      commit(); render();
+    },
+    roboRest: function () { const r = W.roboRest(S.G); if (r.ok) setNotice('정비', r.lines, 'good'); else setNotice(r.reason, [], 'bad'); commit(); render(); },
+    roboHeal: function () { const r = W.heal(S.G, W.maxHp(S.G) - S.G.hp); if (r.ok) setNotice('치료를 받았다', ['평소 생명력 +' + r.healed + ' (−' + W.fa(r.cost) + ')'], 'good'); else say(r); commit(); render(); },
+    roboCalm: function () { const r = W.roboCalm(S.G); if (r.ok) setNotice('정신 안정제', r.lines, 'good'); else say(r); commit(); render(); },
+    roboShopDone: function () { W.roboLeaveShop(S.G); S.notice = null; commit(); render(); },
+    roboLeave: function () { const r = W.roboLeave(S.G); if (r.ok) setNotice('순회 종료', r.lines, ''); else say(r); commit(); render(); },
     shadow: function () { const r = W.startShadow(S.G); if (r.fight) { launch(r.fight); return; } say(r); render(); },
     exam: function () { const r = W.startExam(S.G); if (r.fight) { launch(r.fight); return; } say(r); render(); },
     ledger: function (el) { const r = W.startLedger(S.G, Number(el.dataset.idx)); if (r.fight) { launch(r.fight); return; } say(r); render(); },
