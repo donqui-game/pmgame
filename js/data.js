@@ -217,9 +217,35 @@
     BIRTH.pinky.an *= k; BIRTH.hyeolgwi.an *= k;
   })();
 
+  /* ---------- 로보토미 지부 순회 (의뢰) ---------- */
+  const ROBO = {
+    chance: 0.15,        // 하루가 밝을 때 의뢰로 뜰 확률
+    minGrade: 6,         // 환산 6급 이상일 때부터 뜬다
+    floors: [
+      { name: '1층', normal: 6, elite: 5, boss: 4, normalClass: 'ZAYIN', eliteClass: 'TETH', bossClass: 'TETH' },
+      { name: '2층', normal: 3, elite: 2, boss: 2, normalClass: 'HE', eliteClass: 'WAW', bossClass: 'WAW' },
+      { name: '3층', normal: 3, elite: 2, boss: 1, normalClass: 'HE', eliteClass: 'WAW', bossClass: 'ALEPH' },
+    ],
+    names: {
+      ZAYIN: ['속삭이는 인형', '낡은 오르골', '쥐 떼의 그림자', '굶주린 현수막'],
+      TETH: ['붉은 눈의 사냥꾼', '웃는 가면', '녹슨 종지기'],
+      HE: ['가시 돋친 정원사', '검은 물결', '거울 속의 손님'],
+      WAW: ['눈먼 재판관', '끝없는 행렬'],
+      ALEPH: ['심연의 사서', '불꽃의 심판자'],
+    },
+    mult: { normal: 0.35, elite: 0.7, boss: 1.5 },  // 전투 승리 보상 (해당 등급 의뢰 보상 대비)
+    bossHpMul: 1.25,
+    eventAn: 0.3,        // ? 노드 보상 (안)
+    clearBonus: 3,       // 3층 보스까지 깨면 1급 의뢰 보상의 이 배수를 추가로 받는다
+    leaveRatio: 0.7,     // 철수 시 쌓인 보상의 비율
+    failRatio: 0.5,      // 패배·도주 시 쌓인 보상의 비율
+    restHeal: 0.2, restSanity: 10, calmPrice: 50, calmSanity: 20, // 집중 노드, 상점 정신 안정제(기준 안, 환산 전)
+  };
+  ROBO.calmPrice *= CONST.AN_SCALE;
+
   const DATA = {
     CONST: CONST, SKILLS: SKILLS, SKILL_LIST: SKILL_LIST, WEAPONS: WEAPONS, SCHOOLS: SCHOOLS,
-    FIXER_GRADES: FIXER_GRADES, CAREERS: CAREERS, GRADE: GRADE, BIRTH: BIRTH,
+    ROBO: ROBO, FIXER_GRADES: FIXER_GRADES, CAREERS: CAREERS, GRADE: GRADE, BIRTH: BIRTH,
   };
 
   if (typeof module !== 'undefined' && module.exports) {
